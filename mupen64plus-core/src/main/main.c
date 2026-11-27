@@ -93,6 +93,12 @@
 #include <file/file_path.h>
 #include <libretro_memory.h>
 #include <mupen64plus-next_common.h>
+
+/* RetroXR: the mounted 64DD disk, answered as RETRO_MEMORY_N64_DD_DISK, and
+ * whether the frontend persists it (RETRO_ENVIRONMENT_GET_N64_SAVE_REGIONS,
+ * asked in retro_load_game). See libretro/n64_save_regions.h. */
+struct dd_disk* g_retroxr_dd_disk = NULL;
+int g_retroxr_frontend_dd_save = 0;
 #endif // __LIBRETRO__
 
 #ifdef DBG
@@ -1102,6 +1108,14 @@ static int load_dd_disk(struct dd_disk* dd_disk, const struct storage_backend_in
         save_format = -1;
     }
 
+    /* The frontend keeps this disk's writes (RETRO_MEMORY_N64_DD_DISK): mount the
+     * disk file itself, never a .disk_save, and let the drive write only into
+     * the image in memory. */
+    if (g_retroxr_frontend_dd_save && save_format >= 0) {
+        DebugMessage(M64MSG_WARNING, "DD: the frontend saves this disk; not using %s", save_filename);
+        save_format = -1;
+    }
+
     /* Try loading *.{nd,d6}r file first (if SaveDiskFormat == 0) */
     if (save_format == 0)
     {
@@ -1218,6 +1232,7 @@ static int load_dd_disk(struct dd_disk* dd_disk, const struct storage_backend_in
     }
 
     free(dd_disk_filename);
+    g_retroxr_dd_disk = dd_disk;
     return 1;
 
 wrong_disk_format:
@@ -1235,6 +1250,9 @@ no_disk:
 
 static void close_dd_disk(struct dd_disk* disk)
 {
+    if (g_retroxr_dd_disk == disk)
+        g_retroxr_dd_disk = NULL;
+
     if (disk->save_storage != NULL) {
         /* no need to close save_storage as it is a child of disk->storage */
         free(disk->save_storage);

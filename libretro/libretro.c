@@ -64,6 +64,12 @@
 #include "device/rcp/pi/pi_controller.h"
 #include "device/pif/pif.h"
 #include "libretro_memory.h"
+#include "backends/api/storage_backend.h"
+#include "n64_save_regions.h"
+
+/* main.c: the mounted 64DD disk and who saves it (n64_save_regions.h). */
+extern struct dd_disk* g_retroxr_dd_disk;
+extern int g_retroxr_frontend_dd_save;
 
 #include <file/file_path.h>
 #include <string/stdstring.h>
@@ -2200,6 +2206,20 @@ static bool load_game_internal(const struct retro_game_info *game, bool is_disk)
 
     load_as_disk = is_disk;
 
+    /* RetroXR: asked at every load, never in retro_init: the frontend binds a
+     * disk's save region for the content it is about to load, and a frontend that
+     * persists RETRO_MEMORY_N64_DD_DISK itself says so here. The drive then writes
+     * no <disk>.disk_save of its own. */
+    {
+        bool frontend_saves_disk = false;
+        g_retroxr_frontend_dd_save =
+            environ_cb(RETRO_ENVIRONMENT_GET_N64_SAVE_REGIONS, &frontend_saves_disk) &&
+            frontend_saves_disk;
+        if (log_cb)
+            log_cb(RETRO_LOG_INFO, "64DD: disk save kept by the %s\n",
+                   g_retroxr_frontend_dd_save ? "frontend" : "core");
+    }
+
     /* Costs nothing until a port is actually a VRU: no library, no model, no
      * microphone until then. */
     vru_recognizer_init(retro_get_system_directory());
@@ -2464,6 +2484,18 @@ void *retro_get_memory_data(unsigned type)
         case RETRO_MEMORY_TRANSFERPAK:
         case RETRO_MEMORY_DD:
         case RETRO_MEMORY_SAVE_RAM:   return &saved_memory;
+        /* RetroXR: each save medium alone (n64_save_regions.h), inside the
+         * same saved_memory the SAVE_RAM block is. */
+        case RETRO_MEMORY_N64_EEPROM:    return saved_memory.eeprom;
+        case RETRO_MEMORY_N64_SRAM:      return saved_memory.sram;
+        case RETRO_MEMORY_N64_FLASHRAM:  return saved_memory.flashram;
+        case RETRO_MEMORY_N64_MEMPAK(0): return saved_memory.mempack + 0 * MEMPAK_SIZE;
+        case RETRO_MEMORY_N64_MEMPAK(1): return saved_memory.mempack + 1 * MEMPAK_SIZE;
+        case RETRO_MEMORY_N64_MEMPAK(2): return saved_memory.mempack + 2 * MEMPAK_SIZE;
+        case RETRO_MEMORY_N64_MEMPAK(3): return saved_memory.mempack + 3 * MEMPAK_SIZE;
+        case RETRO_MEMORY_N64_DD_DISK:
+            return g_retroxr_dd_disk
+                ? g_retroxr_dd_disk->istorage->data(g_retroxr_dd_disk->storage) : NULL;
     }
     return NULL;
 }
@@ -2476,6 +2508,16 @@ size_t retro_get_memory_size(unsigned type)
         case RETRO_MEMORY_TRANSFERPAK:
         case RETRO_MEMORY_DD:
         case RETRO_MEMORY_SAVE_RAM:    return sizeof(saved_memory);
+        case RETRO_MEMORY_N64_EEPROM:    return sizeof(saved_memory.eeprom);
+        case RETRO_MEMORY_N64_SRAM:      return sizeof(saved_memory.sram);
+        case RETRO_MEMORY_N64_FLASHRAM:  return sizeof(saved_memory.flashram);
+        case RETRO_MEMORY_N64_MEMPAK(0):
+        case RETRO_MEMORY_N64_MEMPAK(1):
+        case RETRO_MEMORY_N64_MEMPAK(2):
+        case RETRO_MEMORY_N64_MEMPAK(3): return MEMPAK_SIZE;
+        case RETRO_MEMORY_N64_DD_DISK:
+            return g_retroxr_dd_disk
+                ? g_retroxr_dd_disk->istorage->size(g_retroxr_dd_disk->storage) : 0;
     }
 
     return 0;
