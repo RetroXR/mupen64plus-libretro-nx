@@ -83,8 +83,14 @@ include $(CLEAR_VARS)
 LOCAL_MODULE           := retro
 LOCAL_SRC_FILES        := $(SOURCES_CXX) $(SOURCES_C) $(SOURCES_ASM) $(SOURCES_NASM)
 LOCAL_ASMFLAGS         := $(COREASMFLAGS)
-LOCAL_CPPFLAGS         := -std=gnu++11 $(CXXFLAGS) $(COREFLAGS)
-LOCAL_CFLAGS           := $(CFLAGS) $(COREFLAGS)
+# The release flags the top-level Makefile gives every other platform
+# (CPUOPTS there). This file includes only Makefile.common, so without them the
+# Quest's core was built at the NDK's own -O2 with none of them; listed last, so
+# the -O3 here wins over the NDK's.
+RETRO_OPTFLAGS         := -O3 -DNDEBUG -fsigned-char -ffast-math -fno-strict-aliasing -fomit-frame-pointer
+
+LOCAL_CPPFLAGS         := -std=gnu++11 $(CXXFLAGS) $(COREFLAGS) $(RETRO_OPTFLAGS)
+LOCAL_CFLAGS           := $(CFLAGS) $(COREFLAGS) $(RETRO_OPTFLAGS)
 LOCAL_LDFLAGS          := -Wl,-version-script=$(LIBRETRO_DIR)/link.T
 LOCAL_LDLIBS           := -llog -lEGL $(GLLIB) $(CORELDLIBS)
 LOCAL_STATIC_LIBRARIES := 
