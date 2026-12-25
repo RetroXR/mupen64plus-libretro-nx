@@ -1675,7 +1675,13 @@ m64p_error main_run(void)
              * Use the rom db to know if other peripherals are compatibles (VRU, mouse, train, ...)
              */
             const struct game_controller_flavor* cont_flavor =
-                &g_standard_controller_flavor;
+                (Controls[i].Type == CONT_TYPE_MOUSE)
+                    ? &g_mouse_controller_flavor
+                    : &g_standard_controller_flavor;
+
+            /* the mouse has no expansion port */
+            if (Controls[i].Type == CONT_TYPE_MOUSE)
+                Controls[i].Plugin = PLUGIN_NONE;
 
             joybus_devices[i] = &g_dev.controllers[i];
             ijoybus_devices[i] = &g_ijoybus_device_controller;

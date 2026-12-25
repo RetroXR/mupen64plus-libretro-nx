@@ -436,15 +436,16 @@ static void setup_variables(void)
         { "Controller", RETRO_DEVICE_JOYPAD },
         { "RetroPad", RETRO_DEVICE_JOYPAD },
         { "Voice Recognition Unit", RETRO_DEVICE_N64_VRU },
+        { "Mouse", RETRO_DEVICE_MOUSE },
     };
 
     /* One table serves all four ports, so the VRU is offered on each. Only
      * socket 4 is any use: both games that listen look for it there. */
     static const struct retro_controller_info ports[] = {
-        { port, 3 },
-        { port, 3 },
-        { port, 3 },
-        { port, 3 },
+        { port, 4 },
+        { port, 4 },
+        { port, 4 },
+        { port, 4 },
         { 0, 0 }
     };
 
@@ -1118,6 +1119,19 @@ void update_controllers()
             controller[3].control->Plugin = p4_pak;
         else
             pad_pak_types[3] = p4_pak;
+    }
+
+    /* A mouse has no expansion port: a pak option left on its socket is the
+     * controller's that was there before. */
+    {
+        unsigned i;
+        for (i = 0; i < 4; ++i)
+        {
+            if (pad_types[i] != CONT_TYPE_MOUSE)
+                continue;
+            if (controller[i].control)
+                controller[i].control->Plugin = PLUGIN_NONE;
+        }
     }
 
     /* The Voice Recognition Unit. Which socket holds one is the port's device,
@@ -2632,6 +2646,17 @@ void retro_set_controller_port_device(unsigned in_port, unsigned device) {
                if (controller[in_port].control){
                    controller[in_port].control->Present = 1;
                    controller[in_port].control->Type = CONT_TYPE_VRU;
+               }
+               break;
+
+            case RETRO_DEVICE_MOUSE:
+               /* The N64 Mouse (NUS-017). What the port answers as is chosen
+                * when the joybus channels are built, as for the VRU. */
+               pad_types[in_port] = CONT_TYPE_MOUSE;
+               pad_present[in_port] = 1;
+               if (controller[in_port].control){
+                   controller[in_port].control->Present = 1;
+                   controller[in_port].control->Type = CONT_TYPE_MOUSE;
                }
                break;
 

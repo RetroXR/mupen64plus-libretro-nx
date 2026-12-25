@@ -310,6 +310,21 @@ static void inputGetKeys_reuse(int16_t analogX, int16_t analogY, int Control, BU
    }
 }
 
+static int clamp_mouse_delta(int v)
+{
+   return v > 127 ? 127 : (v < -128 ? -128 : v);
+}
+
+/* The N64 Mouse: left is A, right is B, and the axes are how far it moved since
+ * the last read, up and right positive. The frontend's delta is one a frame. */
+static void inputGetKeys_mouse( int Control, BUTTONS *Keys )
+{
+   Keys->A_BUTTON = input_cb(Control, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT) != 0;
+   Keys->B_BUTTON = input_cb(Control, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT) != 0;
+   Keys->X_AXIS = clamp_mouse_delta(input_cb(Control, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X));
+   Keys->Y_AXIS = clamp_mouse_delta(-input_cb(Control, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_Y));
+}
+
 void inputGetKeys_default( int Control, BUTTONS *Keys )
 {
    unsigned i;
@@ -318,6 +333,12 @@ void inputGetKeys_default( int Control, BUTTONS *Keys )
    int16_t analogX    = 0;
    int16_t analogY    = 0;
    Keys->Value        = 0;
+
+   if (Control >= 0 && Control < 4 && pad_types[Control] == CONT_TYPE_MOUSE)
+   {
+      inputGetKeys_mouse(Control, Keys);
+      return;
+   }
 
    if (libretro_supports_bitmasks)
       ret = input_cb(Control, RETRO_DEVICE_JOYPAD,
